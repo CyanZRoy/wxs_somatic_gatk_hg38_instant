@@ -54,8 +54,6 @@ T2_R1.fq.gz,T2_R2.fq.gz,T2,N2_R1.fq.gz,N2_R2.fq.gz,N2
 - `tasks/`：各分析步骤的 WDL task。
 - `defaults`：默认参数，包括 GRCh38 参考资源、Docker 镜像和云资源规格。
 - `inputs`：Choppy/Cromwell 输入模板。
-- `GRCH38_filelist.txt`：当前可用的 GRCh38 参考文件清单。
-- `MIGRATION_OPTIMIZATION_LOG.md`：本次迁移和优化操作记录。
 
 ## 参考资源要求
 

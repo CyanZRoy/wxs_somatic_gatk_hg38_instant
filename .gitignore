@@ -1,2 +1,15 @@
-GRCH38_filelist.txt
-MIGRATION_OPTIMIZATION_LOG.md
+# Publish only the workflow, its Choppy package files and usage guide.
+/*
+!/.gitignore
+!/README.md
+!/workflow.wdl
+!/defaults
+!/inputs
+!/manifest.json
+!/schema.json
+
+# Keep new WDL tasks visible to Git. fastqscreen is unused by this workflow.
+!/tasks/
+/tasks/*
+!/tasks/*.wdl
+/tasks/fastqscreen.wdl
