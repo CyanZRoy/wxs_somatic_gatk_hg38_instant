@@ -1,5 +1,6 @@
 task fastp_qc {
 
+    Boolean normal_inputs_valid = true
     File fastq1_gz      # Input FASTQ R1.
     File fastq2_gz      # Input FASTQ R2.
     String sample_id    # Sample name used to prefix outputs.
@@ -15,6 +16,10 @@ task fastp_qc {
     command <<<
         # Stop immediately when any command fails.
         set -e
+        if [ "${normal_inputs_valid}" != "true" ]; then
+            echo "Provide normal_fastq1, normal_fastq2 and a distinct normal_sample_id together, or omit all three for tumor-only." >&2
+            exit 1
+        fi
         call_dir="$PWD"
         copy_task_logs() {
             cp -f "$call_dir/script" "$call_dir/script.txt" 2>/dev/null || true

@@ -6,9 +6,9 @@ task somatic_mutect2 {
     String tumor_sample_name
 
     # Normal sample inputs
-    File normal_bam
-    File normal_bam_index
-    String normal_sample_name
+    File? normal_bam
+    File? normal_bam_index
+    String normal_sample_name = ""
 
     # Optional interval settings for WES mode.
     String interval_padding
@@ -33,7 +33,7 @@ task somatic_mutect2 {
     String read_orientation_model_name = "${tumor_sample_name}.read-orientation-model.tar.gz"
 
     # Estimate disk from tumor/normal BAM size with a reference and temp-file buffer.
-    Int raw_disk_gb = ceil(size(tumor_bam, "GB") + size(normal_bam, "GB"))*2 + 440
+    Int raw_disk_gb = ceil(size(tumor_bam, "GB") + (if defined(normal_bam) then size(select_first([normal_bam]), "GB") else 0.0))*2 + 440
     Int disk_gb = if raw_disk_gb > 1000 then 1000 else raw_disk_gb
 
 
@@ -60,8 +60,10 @@ task somatic_mutect2 {
         echo "Using Java heap: "$java_xmx_gb"G" >&2
         cp -f ${tumor_bam} "$local_work/tumor.bam"
         cp -f ${tumor_bam_index} "$local_work/tumor.bam.bai"
-        cp -f ${normal_bam} "$local_work/normal.bam"
-        cp -f ${normal_bam_index} "$local_work/normal.bam.bai"
+        if [ -n "${normal_sample_name}" ]; then
+            cp -f "${normal_bam}" "$local_work/normal.bam"
+            cp -f "${normal_bam_index}" "$local_work/normal.bam.bai"
+        fi
         cp -f ${ref_dir}/${germline_resource} "$local_work/${germline_resource}"
         cp -f ${ref_dir}/${germline_resource}.tbi "$local_work/${germline_resource}.tbi"
         cd "$local_work"
@@ -79,6 +81,10 @@ task somatic_mutect2 {
         run_one_interval() {
             idx="$1"
             interval_file="$2"
+            set --
+            if [ -n "${normal_sample_name}" ]; then
+                set -- -I normal.bam -normal "${normal_sample_name}"
+            fi
             shard_prefix=$(printf "shards/%04d" "$idx")
             extra_interval_args=""
             if [ ${intervals_bed} ]; then
@@ -88,10 +94,9 @@ task somatic_mutect2 {
             gatk --java-options "-Djava.io.tmpdir=$TMPDIR -Xmx${mutect2_memory_per_job_gb}G" Mutect2 \
                 -R ${ref_dir}/${fasta} \
                 -I tumor.bam \
-                -I normal.bam \
+                "$@" \
                 -L "$interval_file" \
                 $extra_interval_args \
-                -normal ${normal_sample_name} \
                 --germline-resource ${germline_resource} \
                 --native-pair-hmm-threads ${mutect2_threads_per_job} \
                 --f1r2-tar-gz "$shard_prefix.f1r2.tar.gz" \

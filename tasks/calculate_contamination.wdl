@@ -1,7 +1,7 @@
 task calculate_contamination {
 
     File tumor_pileups
-    File normal_pileups
+    File? normal_pileups
     String tumor_sample_name
 
     String docker_image
@@ -9,7 +9,7 @@ task calculate_contamination {
 
     String contamination_table_name = "${tumor_sample_name}.contamination.table"
     String tumor_segments_name = "${tumor_sample_name}.segments.table"
-    Int raw_disk_gb = ceil(size(tumor_pileups, "GB") + size(normal_pileups, "GB")) + 50
+    Int raw_disk_gb = ceil(size(tumor_pileups, "GB") + (if defined(normal_pileups) then size(select_first([normal_pileups]), "GB") else 0.0)) + 50
     Int disk_gb = if raw_disk_gb > 1000 then 1000 else raw_disk_gb
 
     command <<<
@@ -34,12 +34,16 @@ task calculate_contamination {
         fi
         echo "Using Java heap: "$java_xmx_gb"G" >&2
         cp -f ${tumor_pileups} "$local_work/tumor.pileups.table"
-        cp -f ${normal_pileups} "$local_work/normal.pileups.table"
+        set --
+        if [ -n "${normal_pileups}" ]; then
+            cp -f "${normal_pileups}" "$local_work/normal.pileups.table"
+            set -- -matched normal.pileups.table
+        fi
         cd "$local_work"
 
         gatk --java-options "-Djava.io.tmpdir=$TMPDIR -Xmx"$java_xmx_gb"G" CalculateContamination \
             -I tumor.pileups.table \
-            -matched normal.pileups.table \
+            "$@" \
             -O ${contamination_table_name} \
             --tumor-segmentation ${tumor_segments_name}
         cp -f ${contamination_table_name} ${tumor_segments_name} "$call_dir"/

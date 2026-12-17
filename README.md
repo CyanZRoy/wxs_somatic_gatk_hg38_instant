@@ -15,9 +15,25 @@ $ choppy query -L Your_label | grep "status"
 $ choppy search -s Failed -p Your_project_name -u Your_name --short-format
 ```
 
-# WXS/WGS Tumor-Normal Somatic GATK Pipeline (GRCh38)
+# WXS/WGS Tumor-only & Tumor-Normal Somatic GATK Pipeline (GRCh38)
 
-本目录维护一套基于 Cromwell + WDL 的肿瘤/正常配对体细胞突变分析流程，主要面向 `GRCh38.d1.vd1.fa` 参考基因组。流程支持 WGS 和 WES 两种模式：提供 `bed_file` 时按 WES 区域运行，不提供时按 WGS 模式运行。
+本流程基于 Cromwell + WDL，使用 `GRCh38.d1.vd1.fa`。配对和 tumor-only 均可用于 WES 或 WGS。
+
+## 样本输入
+
+每行必须提供 tumor 双端 FASTQ 和样本 ID。下例只展示样本列，其余参数沿用生成的 CSV 模板。
+
+```csv
+tumor_fastq1,tumor_fastq2,tumor_sample_id,normal_fastq1,normal_fastq2,normal_sample_id
+T1_R1.fq.gz,T1_R2.fq.gz,T1,,,
+T2_R1.fq.gz,T2_R2.fq.gz,T2,N2_R1.fq.gz,N2_R2.fq.gz,N2
+```
+
+- 第一行样本为 tumor-only。三个 normal 字段默认留空，直接提交 Cromwell JSON 时也可省略这三个键。请勿填入空格、NA 或字符串 null。
+- 第二行样本为配对模式。normal 三项须同时填写，两个样本 ID 须不同。部分填写或 ID 相同时，tumor 的 fastp 任务会在处理 reads 前报错。
+- tumor-only 跳过 normal 预处理、pileup 和 Qualimap。Mutect2 只读取 tumor BAM，CalculateContamination 只读取 tumor pileup。过滤、注释和 tumor 质控照常执行。
+
+当前使用 gnomAD germline resource，未配置正常样本面板（PoN）。[GATK Mutect2 文档](https://gatk.broadinstitute.org/hc/en-us/articles/4404604796187-Mutect2)建议 tumor-only 使用 PoN 和 germline resource。缺少配对正常样本时，PASS 候选仍可能包含胚系变异或技术伪影。
 
 ## 主要流程
 
@@ -26,7 +42,7 @@ $ choppy search -s Failed -p Your_project_name -u Your_name --short-format
 3. `BWA MEM + samtools`：比对到 `GRCh38.d1.vd1.fa`，生成排序 BAM 和索引。
 4. `MarkDuplicatesSpark`：标记重复 reads，并输出 metrics。
 5. `BaseRecalibratorSpark / ApplyBQSRSpark`：使用 dbSNP 和 Mills indel known-sites 做 BQSR。
-6. `Mutect2`：进行 tumor-normal 配对体细胞突变检测，并使用 germline resource 和 F1R2 统计。
+6. `Mutect2`：按样本输入进行配对或 tumor-only 检测，并使用 germline resource 和 F1R2 统计。
 7. `GetPileupSummaries / CalculateContamination`：估计污染比例，并在 `FilterMutectCalls` 中使用。
 8. `FilterMutectCalls`：使用 Mutect2 stats、污染估计和 read orientation model 过滤候选突变。
 9. `ANNOVAR`：对 PASS VCF 做 hg38 注释。

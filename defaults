@@ -1,4 +1,7 @@
 {
+  "normal_fastq1": "",
+  "normal_fastq2": "",
+  "normal_sample_id": "",
   "ref_dir": "oss://genomics-platform-reference-data/GRCh38.d1.vd1/",
   "fasta": "GRCh38.d1.vd1.fa",
   "dbsnp_dir": "oss://genomics-platform-reference-data/GRCh38.d1.vd1/",
